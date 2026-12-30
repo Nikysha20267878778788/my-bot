@@ -1,18 +1,25 @@
 import asyncio
-from aiogram.client.session.aiohttp import AiohttpSession
-from aiogram.client.telegram import TelegramAPIServer
+import aiohttp
 from aiogram import Bot, Dispatcher
 from aiogram.types import Message
 
-session = AiohttpSession(
-    api=TelegramAPIServer.from_base("https://lingering-wildflower-dc9f.nica-syrovatskaya.workers.dev")
-)
-bot = Bot(token="9281683065:AAHBCr3ixshepDNNFmLVjl7qa8ReenjpTJM", session=session)
+BOT_TOKEN = "9281683065:AAHBCr3ixshepDNNFmLVjl7qa8ReenjpTJM"
+
+bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
 @dp.message()
-async def echo(message: Message):
-    await message.answer(message.text or "привет")
+async def ai_answer(message: Message):
+    await message.answer("Думаю...")
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                f"https://text.pollinations.ai/{message.text}"
+            ) as resp:
+                answer = await resp.text()
+        await message.answer(answer)
+    except Exception as e:
+        await message.answer(f"Ошибка: {e}")
 
 async def main():
     await dp.start_polling(bot)
