@@ -1,1 +1,1 @@
-aiogram
+pollinations-client
