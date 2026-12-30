@@ -4,14 +4,14 @@ import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import aiohttp
 from aiogram import Bot, Dispatcher
-from aiogram.types import Message
+from aiogram.types import Message, URLInputFile
+from urllib.parse import quote
 
 BOT_TOKEN = "9281683065:AAHBCr3ixshepDNNFmLVjl7qa8ReenjpTJM"
 POLLINATIONS_KEY = os.environ.get("POLLINATIONS_API_KEY", "")
 
-# --- Память диалога ---
-history = {}  # {user_id: [{"role": "user", ...}, {"role": "assistant", ...}]}
-MAX_HISTORY = 10  # сколько последних сообщений помнить
+history = {}
+MAX_HISTORY = 10
 
 class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -29,17 +29,45 @@ dp = Dispatcher()
 
 @dp.message()
 async def ai_answer(message: Message):
-    await message.answer("Думаю...")
     user_id = message.from_user.id
+    text = message.text or ""
 
-    # берём историю пользователя (или создаём новую)
+    # --- Генерация картинки по команде /pic ---
+    if text.startswith("/pic "):
+        prompt = text[5:].strip()
+        if not prompt:
+            await message.answer("Напиши: /pic кот в космосе")
+            return
+
+        await message.answer("Рисую... 🎨  ")
+
+        try:
+            encoded = quote(prompt)
+            image_url = f"https://image.pollinations.ai/prompt/{encoded}?width=1024&height=1024&nologo=true"
+
+            # Скачиваем картинку и отправляем в Telegram
+            async with aiohttp.ClientSession() as session:
+                async with session.get(image_url) as resp:
+                    if resp.status != 200:
+                        await message.answer(f"Не получилось сгенерировать (код {resp.status})")
+                        return
+                    image_data = await resp.read()
+
+            from aiogram.types import BufferedInputFile
+            photo = BufferedInputFile(image_data, filename="image.jpg")
+            await message.answer_photo(photo, caption=f"🎨   {prompt}")
+        except Exception as e:
+            await message.answer(f"Ошибка: {e}")
+        return
+
+    # --- Обычный ИИ-ответ с памятью ---
+    await message.answer("Думаю...")
+
     if user_id not in history:
         history[user_id] = []
 
-    # добавляем сообщение пользователя
-    history[user_id].append({"role": "user", "content": message.text})
+    history[user_id].append({"role": "user", "content": text})
 
-    # обрезаем историю до MAX_HISTORY последних сообщений
     if len(history[user_id]) > MAX_HISTORY:
         history[user_id] = history[user_id][-MAX_HISTORY:]
 
@@ -61,7 +89,6 @@ async def ai_answer(message: Message):
                 data = await resp.json()
         answer = data["choices"][0]["message"]["content"]
 
-        # добавляем ответ бота в историю
         history[user_id].append({"role": "assistant", "content": answer})
 
         await message.answer(answer)
@@ -73,5 +100,15 @@ async def main():
     await dp.start_polling(bot)
 
 asyncio.run(main())
+
+
+
+
+
+
+
+
+
+
 
 
