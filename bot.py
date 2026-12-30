@@ -11,7 +11,7 @@ BOT_TOKEN = "9281683065:AAHBCr3ixshepDNNFmLVjl7qa8ReenjpTJM"
 POLLINATIONS_KEY = os.environ.get("POLLINATIONS_API_KEY", "")
 
 history = {}
-MAX_HISTORY = 10
+MAX_HISTORY = 30
 
 class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self):
